@@ -1,206 +1,290 @@
-from ..generic.Rules import set_rule, add_rule
-from ..AutoWorld import LogicMixin
+
+from rule_builder.rules import CanReachRegion, Has, True_
 from .Locations import advancement_table
 
 
-class DustAETLogic(LogicMixin):
-    pass
+def set_rules(world) -> None:
+    """Assign DustAET access rules using Archipelago's Rule Builder."""
+    entrance_rules = {
+        "To Aurora Village from The Glade P2": Has("Dust Storm"),
+        "To The Glade P2 from The Glade P1": Has("Slash"),
+        "To The Sorrowing Meadow from Cirromon Caverns P2": Has("RedKey"),
+        "To Cirromon Caverns P2 from Cirromon Caverns P1": Has("Crouch Slide"),
+        "To Everdawn Basin from Blackmoor Mountains": Has("Iron Grip") & Has("Double Jump") & Has("Fire Projectile") & Has("Lightning Projectile") & Has("Boost Jump") & Has("YellowKey"),
+        "To Blackmoor Mountains from The Sorrowing Meadow": Has("CoraQuest01") & Has("CoraQuest02") & Has("CoraQuest03") & Has("CoraQuest04"),
+    }
 
+    # Group locations that share the same requirement to keep the rule table concise.
+    location_rule_groups = (
+        (Has("Double Jump") & Has("RedKey"), (
+            "Ability 15",
+            "Cave Key 15",
+            "Cave Key 18",
+            "Cave Wall 9",
+        )),
+        (Has("Double Jump") & Has("Iron Grip") & Has("RedKey"), (
+            "Yellow Resonance Gem",
+        )),
+        (Has("Crouch Slide") | Has("WhiteKey"), (
+            "White Resonance Gem",
+            "Ivydale Wall 1",
+            "Ivydale Wall 2",
+        )),
+        (Has("WhiteKey"), (
+            "Ivydale Wall 3",
+            "Ivydale Laundry",
+        )),
+        (Has("Iron Grip"), (
+            "Forest Chest 4 Item 1",
+            "Forest Chest 4 Item 2",
+            "Cove Key 1",
+            "Cove Key 2",
+            "Cove Wall 1",
+            "Cove Teleport Stone",
+            "Meadow Key 7",
+            "Meadow Key 8",
+            "Meadow Key 9",
+            "Meadow Key 10",
+            "Meadow Key 11",
+            "Meadow Key 12",
+            "Meadow Key 13",
+            "Meadow Key 14",
+            "Meadow Chest 1 Item 1",
+            "Meadow Chest 1 Item 2",
+            "Meadow Chest 1 Item 3",
+            "Village Birthday Cake 1",
+            "Village Birthday Cake 2",
+            "Glade Wall 11",
+            "Glade Wall 12",
+            "Challenge 3 Spectral Vest",
+            "Challenge 4 Warrior Pendant",
+            "Challenge 5 Ring",
+            "Meadow Wall 10",
+            "Meadow Wall 11",
+            "Meadow Wall 12",
+            "Meadow Wall 13",
+            "Meadow Wall 14",
+            "Meadow Wall 15",
+            "Meadow Wall 16",
+            "Meadow Wall 17",
+            "Meadow Wall 18",
+            "Meadow Wall 19",
+            "Meadow Wall 20",
+            "Meadow Wall 21",
+            "Meadow Wall 22",
+            "Meadow Wall 23",
+            "Meadow Wall 24",
+            "Meadow Wall 25",
+            "Meadow Wall 26",
+            "Mountain Key 6",
+            "Mountain Key 7",
+            "Mountain Chest 4 Item 1",
+            "Mountain Chest 12 Item 1",
+        )),
+        (Has("Double Jump"), (
+            "Forest Chest 3 Item 1",
+            "Forest Chest 3 Item 2",
+            "Forest Chest 3 Item 3",
+            "Forest Chest 3 Item 4",
+            "Forest Chest 3 Item 5",
+            "Forest Chest 3 Item 6",
+            "Smith Key 7",
+            "Smith Key 6",
+            "Smith Key 8",
+            "Challenge 2 Key 1",
+        )),
+        (Has("Double Jump") & Has("Iron Grip"), (
+            "Forest Chest 2 Item 1",
+            "Forest Chest 2 Item 2",
+        )),
+        (Has("CoolerSnow"), (
+            "Rainbow Resonance Gem",
+        )),
+        (Has("GreenKey"), (
+            "Meadow Key 5",
+            "Meadow Key 6",
+            "Meadow Chest 7 Item 1",
+            "Meadow Chest 5 Item 1",
+            "Meadow Wall 4",
+            "Meadow Wall 5",
+            "Meadow Wall 6",
+            "Meadow Wall 7",
+            "Meadow Wall 8",
+            "Meadow Wall 9",
+        )),
+        (Has("BlueKey"), (
+            "Forest Wall 1",
+            "Forest Haley Device",
+        )),
+        (Has("Double Jump") & Has("BlueKey"), (
+            "Smith Wall 1",
+            "Smith Key 1",
+        )),
+        (Has("Boost Jump") & Has("RedKey"), (
+            "Cave Key 14",
+            "Cave Chest 6 Item 1",
+        )),
+        (Has("Iron Grip") & Has("RedKey"), (
+            "Cave Wall 7",
+            "Meadow Chest 11 Item 1",
+            "Meadow Chest 11 Item 2",
+            "Meadow Chest 11 Item 3",
+            "Meadow Chest 11 Item 4",
+            "Meadow Chest 11 Item 5",
+            "Meadow Chest 11 Item 6",
+            "Meadow Chest 10 Item 1",
+            "Meadow Chest 10 Item 2",
+            "Meadow Chest 10 Item 3",
+            "Meadow Chest 10 Item 4",
+            "Meadow Chest 10 Item 5",
+            "Meadow Chest 10 Item 6",
+            "Meadow Chest 9 Item 1",
+            "Meadow Chest 9 Item 2",
+            "Meadow Chest 8 Item 1",
+            "Meadow Chest 8 Item 2",
+            "Meadow Chest 8 Item 3",
+            "Meadow Chest 8 Item 4",
+        )),
+        (Has("Iron Grip") & Has("RedKey") & Has("GreenKey"), (
+            "Meadow Chest 4 Item 1",
+        )),
+        (Has("ReedBox"), (
+            "Village Revival Stone 1",
+            "Village Revival Stone 2",
+        )),
+        (Has("GreenKey") & Has("CoraQuest01"), (
+            "Mansion A Item",
+        )),
+        (Has("Iron Grip") & Has("CoraQuest02"), (
+            "Mansion B Item",
+            "Mansion B Chest 1 Item 1",
+            "Mansion B Key 1",
+            "Mansion B Key 2",
+            "Mansion B Wall 1",
+            "Mansion B Wall 2",
+            "Mansion B Wall 3",
+            "Mansion B Wall 4",
+            "Mansion B Wall 5",
+            "Mansion B Wall 6",
+            "Mansion B Wall 7",
+            "Mansion B Wall 8",
+        )),
+        (Has("Iron Grip") & Has("CoraQuest03"), (
+            "Mansion C Item",
+            "Mansion C Chest 1 Item 1",
+            "Mansion C Key 1",
+            "Mansion C Key 2",
+            "Mansion C Key 3",
+            "Mansion C Key 4",
+            "Mansion C Wall 1",
+            "Mansion C Wall 2",
+            "Mansion C Wall 3",
+            "Mansion C Wall 4",
+            "Mansion C Wall 5",
+            "Mansion C Wall 6",
+            "Mansion C Wall 7",
+            "Mansion C Wall 8",
+            "Mansion C Wall 9",
+        )),
+        (Has("Iron Grip") & Has("CoraQuest04"), (
+            "Mansion D Item",
+            "Mansion D Key 1",
+            "Mansion D Wall 1",
+            "Mansion D Wall 2",
+            "Mansion D Wall 3",
+            "Mansion D Wall 4",
+            "Mansion D Wall 5",
+            "Mansion D Wall 6",
+            "Mansion D Wall 7",
+            "Mansion D Wall 8",
+            "Mansion D Wall 9",
+            "Mansion D Chest 1 Item 1",
+            "Mansion D Chest 2 Item 1",
+        )),
+        (Has("RedMoss"), (
+            "Cave Doenjang 1",
+            "Cave Doenjang 2",
+            "Cave Doenjang 3",
+        )),
+        (Has("FidgetDoll"), (
+            "Cave Reed's Box",
+        )),
+        (Has("RedKey"), (
+            "Cave Sheep 5",
+        )),
+        (Has("GeehanWatch"), (
+            "Village Key Gift 1",
+            "Village Key Gift 2",
+            "Village Key Gift 3",
+        )),
+        (Has("TreasureKey", count=116), (
+            "Sanctuary Standing Item",
+        )),
+        (Has("RedKey") & Has("Iron Grip"), (
+            "Cave Red Orb",
+        )),
+        (Has("Double Jump") | Has("Aerial Dust Storm"), (
+            "Farm Wall 1",
+            "Farm Wall 2",
+            "Farm Wall 3",
+            "Farm Wall 4",
+            "Farm Wall 5",
+            "Farm Wall 6",
+            "Farm Watch",
+        )),
+        (Has("Iron Grip") & Has("Boost Jump"), (
+            "Meadow Key 15",
+            "Meadow Key 16",
+            "Meadow Key 17",
+            "Meadow Key 18",
+            "Meadow Key 19",
+            "Meadow Key 20",
+            "Meadow Key 21",
+        )),
+        (Has("Aerial Dust Storm"), (
+            "Lava Chest 12 Item 1",
+        )),
+        (Has("Cooler"), (
+            "Snow-filled Cooler",
+        )),
+        (Has("Iron Grip") & Has("CoraQuest01") & Has("GreenKey"), (
+            "Mansion A Key 1",
+        )),
+        (Has("CoraQuest01") & Has("GreenKey"), (
+            "Mansion A Wall 1",
+            "Mansion A Wall 2",
+            "Mansion A Wall 3",
+            "Mansion A Wall 4",
+            "Mansion A Wall 5",
+            "Mansion A Wall 6",
+            "Mansion A Wall 7",
+        )),
+        (Has("RedKey") & Has("GreenKey") & Has("YellowKey") & Has("BlueKey"), (
+            "Smith Key 3",
+        )),
+        (Has("RedKey") & Has("GreenKey") & Has("BlueKey"), (
+            "Smith Key 4",
+        )),
+        (Has("Iron Grip") & Has("CoraQuest01"), (
+            "Ability 16",
+        )),
+        (Has("Fire Projectile") & Has("Boost Jump") & Has("Lightning Projectile") & Has("Double Jump") & Has("Iron Grip") & Has("RedKey"), (
+            "Ability 17",
+        )),
+    )
+    location_rules = {}
+    for rule, location_names in location_rule_groups:
+        for location_name in location_names:
+            location_rules[location_name] = rule
 
-# Sets rules on entrances and advancements that are always applied
-def set_rules(self) -> None:
-    set_rule(self.multiworld.get_entrance("To Aurora Village from The Glade P2", self.player), lambda state: state.has("Dust Storm", self.player))
-    set_rule(self.multiworld.get_entrance("To The Glade P2 from The Glade P1", self.player), lambda state: state.has("Slash", self.player))
-    set_rule(self.multiworld.get_entrance("To The Sorrowing Meadow from Cirromon Caverns P2", self.player), lambda state: state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_entrance("To Cirromon Caverns P2 from Cirromon Caverns P1", self.player), lambda state: state.has("Crouch Slide", self.player))
-    set_rule(self.multiworld.get_entrance("To Everdawn Basin from Blackmoor Mountains", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Double Jump", self.player) and state.has("Fire Projectile", self.player) and state.has("Lightning Projectile", self.player) and state.has("Boost Jump", self.player) and state.has("YellowKey", self.player))
-    set_rule(self.multiworld.get_entrance("To Blackmoor Mountains from The Sorrowing Meadow", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("CoraQuest02", self.player) and state.has("CoraQuest03", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Ability 15", self.player), lambda state: state.has("Double Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Yellow Resonance Gem", self.player), lambda state: state.has("Double Jump", self.player) and state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("White Resonance Gem", self.player), lambda state: state.has("Crouch Slide", self.player) or state.has("WhiteKey", self.player))
-    set_rule(self.multiworld.get_location("Ivydale Wall 1", self.player), lambda state: state.has("Crouch Slide", self.player) or state.has("WhiteKey", self.player))
-    set_rule(self.multiworld.get_location("Ivydale Wall 2", self.player), lambda state: state.has("Crouch Slide", self.player) or state.has("WhiteKey", self.player))
-    set_rule(self.multiworld.get_location("Ivydale Wall 3", self.player), lambda state: state.has("WhiteKey", self.player))
-    set_rule(self.multiworld.get_location("Ivydale Laundry", self.player), lambda state: state.has("WhiteKey", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 4 Item 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 4 Item 2", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 1", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 2", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 3", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 4", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 5", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 3 Item 6", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 2 Item 1", self.player), lambda state: state.has("Double Jump", self.player) and state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Forest Chest 2 Item 2", self.player), lambda state: state.has("Double Jump", self.player) and state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Rainbow Resonance Gem", self.player), lambda state: state.has("CoolerSnow", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 5", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 6", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Cove Key 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Cove Key 2", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Cove Wall 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Cove Teleport Stone", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 7", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 8", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 9", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 10", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 11", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 12", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 13", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 14", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 7", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 6", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 8", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Forest Wall 1", self.player), lambda state: state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Forest Haley Device", self.player), lambda state: state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Smith Wall 1", self.player), lambda state: state.has("Double Jump", self.player) and state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Cave Key 14", self.player), lambda state: state.has("Boost Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Cave Key 15", self.player), lambda state: state.has("Double Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Cave Key 18", self.player), lambda state: state.has("Double Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Cave Wall 7", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 5", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 11 Item 6", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 5", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 10 Item 6", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 9 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 9 Item 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 8 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 8 Item 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 8 Item 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 8 Item 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 4 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("RedKey", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 7 Item 1", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 5 Item 1", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 1 Item 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 1 Item 2", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Chest 1 Item 3", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Village Birthday Cake 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Village Birthday Cake 2", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Village Revival Stone 1", self.player), lambda state: state.has("ReedBox", self.player))
-    set_rule(self.multiworld.get_location("Village Revival Stone 2", self.player), lambda state: state.has("ReedBox", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Item", self.player), lambda state: state.has("GreenKey", self.player) and state.has("CoraQuest01", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Item", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Item", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Item", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Glade Wall 11", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Glade Wall 12", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Cave Doenjang 1", self.player), lambda state: state.has("RedMoss", self.player))
-    set_rule(self.multiworld.get_location("Cave Doenjang 2", self.player), lambda state: state.has("RedMoss", self.player))
-    set_rule(self.multiworld.get_location("Cave Doenjang 3", self.player), lambda state: state.has("RedMoss", self.player))
-    set_rule(self.multiworld.get_location("Cave Reed's Box", self.player), lambda state: state.has("FidgetDoll", self.player))
-    set_rule(self.multiworld.get_location("Cave Sheep 5", self.player), lambda state: state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Challenge 2 Key 1", self.player), lambda state: state.has("Double Jump", self.player))
-    set_rule(self.multiworld.get_location("Challenge 3 Spectral Vest", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Challenge 4 Warrior Pendant", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Challenge 5 Ring", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Village Key Gift 1", self.player), lambda state: state.has("GeehanWatch", self.player))
-    set_rule(self.multiworld.get_location("Village Key Gift 2", self.player), lambda state: state.has("GeehanWatch", self.player))
-    set_rule(self.multiworld.get_location("Village Key Gift 3", self.player), lambda state: state.has("GeehanWatch", self.player))
-    set_rule(self.multiworld.get_location("Sanctuary Standing Item", self.player), lambda state: state.has("TreasureKey", self.player, 116))
-    set_rule(self.multiworld.get_location("Cave Red Orb", self.player), lambda state: state.has("RedKey", self.player) and state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 1", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 2", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 3", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 4", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 5", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Wall 6", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Farm Watch", self.player), lambda state: state.has("Double Jump", self.player) or state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Cave Wall 9", self.player), lambda state: state.has("Double Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Cave Chest 6 Item 1", self.player), lambda state: state.has("Boost Jump", self.player) and state.has("RedKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 15", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 16", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 17", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 18", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 19", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 20", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Meadow Key 21", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("Boost Jump", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 1", self.player), lambda state: state.has("Double Jump", self.player) and state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 4", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 5", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 6", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 7", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 8", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 9", self.player), lambda state: state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 10", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 11", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 12", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 13", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 14", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 15", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 16", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 17", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 18", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 19", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 20", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 21", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 22", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 23", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 24", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 25", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Meadow Wall 26", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Mountain Key 6", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Mountain Key 7", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Lava Chest 12 Item 1", self.player), lambda state: state.has("Aerial Dust Storm", self.player))
-    set_rule(self.multiworld.get_location("Mountain Chest 4 Item 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Mountain Chest 12 Item 1", self.player), lambda state: state.has("Iron Grip", self.player))
-    set_rule(self.multiworld.get_location("Snow-filled Cooler", self.player), lambda state: state.has("Cooler", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Key 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 1", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 2", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 3", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 4", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 5", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 6", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion A Wall 7", self.player), lambda state: state.has("CoraQuest01", self.player) and state.has("GreenKey", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Chest 1 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Chest 1 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Key 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Key 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 5", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 6", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 7", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 8", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Wall 9", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Chest 1 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion D Chest 2 Item 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest04", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Key 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Key 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Key 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Key 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 5", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 6", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 7", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 8", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion C Wall 9", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest03", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Key 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 1", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 2", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 3", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 4", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 5", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 6", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 7", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Mansion B Wall 8", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest02", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 3", self.player), lambda state: state.has("RedKey", self.player) and state.has("GreenKey", self.player) and state.has("YellowKey", self.player) and state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Smith Key 4", self.player), lambda state: state.has("RedKey", self.player) and state.has("GreenKey", self.player) and state.has("BlueKey", self.player))
-    set_rule(self.multiworld.get_location("Ability 16", self.player), lambda state: state.has("Iron Grip", self.player) and state.has("CoraQuest01", self.player))
-    set_rule(self.multiworld.get_location("Ability 17", self.player), lambda state: state.has("Fire Projectile", self.player) and state.has("Boost Jump", self.player) and state.has("Lightning Projectile", self.player) and state.has("Double Jump", self.player) and state.has("Iron Grip", self.player) and state.has("RedKey", self.player))
-    for adv in advancement_table:
-        if adv.__contains__("Chest"):
-            add_rule(self.multiworld.get_location(adv, self.player), lambda state, multiworld=self.multiworld: state.can_reach(multiworld.get_region("The Glade P2", self.player), player=self.player) and state.has("TreasureKey", self.player, 116))
+    # Every chest also requires access to the Glade P2 and 116 Treasure Keys.
+    chest_rule = CanReachRegion("The Glade P2") & Has("TreasureKey", count=116)
+    for location_name in advancement_table:
+        if "Chest" in location_name:
+            location_rules[location_name] = location_rules.get(location_name, True_()) & chest_rule
 
+    for entrance_name, rule in entrance_rules.items():
+        world.set_rule(world.multiworld.get_entrance(entrance_name, world.player), rule)
+
+    for location_name, rule in location_rules.items():
+        world.set_rule(world.multiworld.get_location(location_name, world.player), rule)
