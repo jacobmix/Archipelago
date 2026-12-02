@@ -942,6 +942,8 @@ jobs:
       - name: Update APWorld manifest
         id: manifest
         env:
+          BUILD_ROOT: ${{ steps.build_root.outputs.build_root }}
+          BUILD_ENVIRONMENT: ${{ inputs.build_environment }}
           WORLD: ${{ steps.world.outputs.world }}
           SOURCE_DIR: ${{ steps.world.outputs.source_dir }}
           BUMP: ${{ inputs.bump }}
@@ -1194,6 +1196,12 @@ jobs:
                   file=f,
               )
           PY
+
+          if [ "$BUILD_ENVIRONMENT" != "local" ]; then
+            cp \
+              "$SOURCE_DIR/archipelago.json" \
+              "$BUILD_ROOT/worlds/$WORLD/archipelago.json"
+          fi
 
       ######################################################################
       # Generate player templates
