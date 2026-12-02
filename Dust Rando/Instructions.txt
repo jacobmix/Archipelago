@@ -1,0 +1,6 @@
+1. Use xdeltaUI to patch the DustAET.exe file in the original game's directory. (Patch is the .xdelta file, Source File is the original DustAET.exe, Output File is where you want to put the new one, must have all the files of the original game inside of that folder except for having the patched exe instead of the original one.)
+2. Copy the contents of the COPY folder into the modded game's directory.
+3. In the game settings is a setting for "Randomizer Mode", set that to whichever you are using.
+4a. If using "Built-In", choose settings in the same menu and hit "Generate Seed", it will freeze for a while, just let it do its thing.
+4b. If using "Archipelago", put the server connection info in "(Modded Dust Folder)/data/archipelago_data.txt" before continuing.
+5. Start playing the randomizer with a new save file.
