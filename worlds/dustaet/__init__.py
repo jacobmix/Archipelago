@@ -29,6 +29,19 @@ class DustAETWorld(World):
     topology_present = True
     web = DustAETWeb()
 
+    # Universal Tracker can regenerate this world without a YAML file.
+    ut_can_gen_without_yaml = True
+
+    def generate_early(self) -> None:
+        # Restore the options captured by Universal Tracker's generation.
+        if hasattr(self.multiworld, "re_gen_passthrough"):
+            if self.game in self.multiworld.re_gen_passthrough:
+                for key, value in self.multiworld.re_gen_passthrough[self.game].items():
+                    try:
+                        getattr(self.options, key).value = value
+                    except AttributeError:
+                        pass
+
     item_name_to_id = {name: data.code for name, data in item_table.items()}
     location_name_to_id = {name: data.id for name, data in advancement_table.items()}
 
