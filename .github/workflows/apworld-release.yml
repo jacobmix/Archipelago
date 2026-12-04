@@ -131,8 +131,13 @@ on:
           - "None"
           - "Smoke"
           - "All at 100"
+          - "All at 100 (no UT)"
+          - "All at 250"
+          - "All at 250 (no UT)"
           - "All at 500"
+          - "All at 500 (no UT)"
           - "All at 1000"
+          - "All at 1000 (no UT)"
           - "Normal only at 100"
 
       fuzzer_jobs:
@@ -147,11 +152,13 @@ on:
         type: number
         default: 25
 
-      use_fuzzer_meta:
+      fuzzer_meta:
         description: |
-          Use the meta.yaml file from the repository root for fuzzer runs.
-        type: boolean
-        default: false
+          Optional meta YAML path, optionally followed by ':branch'.
+          Examples: 'meta.yaml' or 'config/fuzzer/meta.yaml:main'.
+          Blank disables meta.yaml. Without ':branch', the current workflow branch is used.
+        required: false
+        default: ""
 
       run_tests:
         description: |
@@ -594,7 +601,15 @@ jobs:
               config.update(overrides)
               return config
 
+          ut_fuzzers = {"ut", "yamlless_ut"}
+          def all_at(runs, include_ut=True):
+              return {
+                  name: runs if include_ut or name not in ut_fuzzers else 0
+                  for name in fuzzers
+              }
+
           # Add or edit presets here. Every fuzzer defaults to disabled.
+          # The no-UT variants disable both Universal Tracker fuzzers.
           presets = {
               "None": preset(),
               "Smoke": preset(
@@ -602,10 +617,14 @@ jobs:
                   determinism=5,
                   check_collect_accessibility=5,
               ),
-              "All at 100": {name: 100 for name in fuzzers},
-              "All at 500": {name: 500 for name in fuzzers},
-              "All at 1000": {name: 1000 for name in fuzzers},
-              "Normal only at 100": preset(normal=100),
+              "All at 100": all_at(100),
+              "All at 100 (no UT)": all_at(100, include_ut=False),
+              "All at 250": all_at(250),
+              "All at 250 (no UT)": all_at(250, include_ut=False),
+              "All at 500": all_at(500),
+              "All at 500 (no UT)": all_at(500, include_ut=False),
+              "All at 1000": all_at(1000),
+              "All at 1000 (no UT)": all_at(1000, include_ut=False),
           }
 
           selected = os.environ["FUZZER_PRESET"]
@@ -640,8 +659,8 @@ jobs:
           CHECK_STATIC_OUTPUT_PLACEMENT_RUNS: ${{ steps.fuzzer_preset.outputs.check_static_output_placement }}
           UT_RUNS: ${{ steps.fuzzer_preset.outputs.ut }}
           YAMLLESS_UT_RUNS: ${{ steps.fuzzer_preset.outputs.yamlless_ut }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META_INPUT: ${{ inputs.fuzzer_meta }}
+          CURRENT_BRANCH: ${{ github.ref_name }}
         run: |
           FUZZER_SOURCE="$RUNNER_TEMP/archipelago-fuzzer"
           TRACKER_SOURCE="$RUNNER_TEMP/archipelago-tracker"
@@ -660,15 +679,89 @@ jobs:
             "$FUZZER_SOURCE/fuzz.py" \
             "$BUILD_ROOT/fuzz.py"
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
-            if [ ! -f "$FUZZER_META" ]; then
-              echo "::error::use_fuzzer_meta is enabled, but no meta.yaml exists at the repository root."
-              exit 1
-            fi
+          # Resolve an optional meta file once, then pass the same local copy
+          # to every selected fuzzer. Input format: path[:branch].
+          python <<'PY'
+          import os
+          import shutil
+          import subprocess
+          from pathlib import Path
 
-            echo "Using fuzzer meta.yaml:"
-            echo "  $FUZZER_META"
-          fi
+          spec = os.environ["FUZZER_META_INPUT"].strip()
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          current_branch = os.environ["CURRENT_BRANCH"]
+          resolved_meta = ""
+
+          if spec:
+              if ":" in spec:
+                  path_text, branch = spec.rsplit(":", 1)
+                  branch = branch.strip() or current_branch
+              else:
+                  path_text = spec
+                  branch = current_branch
+
+              path_text = path_text.strip()
+              meta_relative_path = Path(path_text)
+
+              if (
+                  not path_text
+                  or meta_relative_path.is_absolute()
+                  or ".." in meta_relative_path.parts
+                  or path_text == "."
+              ):
+                  raise SystemExit(
+                      "Fuzzer meta path must be a file path relative to the repository root."
+                  )
+
+              check_branch = subprocess.run(
+                  ["git", "check-ref-format", "--branch", branch],
+                  capture_output=True,
+                  text=True,
+              )
+              if check_branch.returncode != 0:
+                  raise SystemExit(f"Invalid fuzzer meta branch: {branch}")
+
+              destination = (
+                  Path(os.environ["RUNNER_TEMP"])
+                  / "apworld-release-fuzzer-meta.yaml"
+              )
+
+              if branch == current_branch:
+                  source = (workspace / meta_relative_path).resolve()
+                  if workspace not in source.parents or not source.is_file():
+                      raise SystemExit(
+                          f"Fuzzer meta file does not exist in the current branch: {path_text}"
+                      )
+                  shutil.copy2(source, destination)
+              else:
+                  fetch = subprocess.run(
+                      ["git", "fetch", "--no-tags", "origin", f"refs/heads/{branch}"],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if fetch.returncode != 0:
+                      raise SystemExit(
+                          f"Could not fetch fuzzer meta branch '{branch}': {fetch.stderr.strip()}"
+                      )
+
+                  show = subprocess.run(
+                      ["git", "show", f"FETCH_HEAD:{meta_relative_path.as_posix()}"],
+                      capture_output=True,
+                  )
+                  if show.returncode != 0:
+                      raise SystemExit(
+                          f"Could not read '{path_text}' from branch '{branch}'."
+                      )
+                  destination.write_bytes(show.stdout)
+
+              resolved_meta = str(destination)
+              print(f"Using fuzzer meta: {path_text}:{branch}")
+          else:
+              print("Fuzzer meta: disabled")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"meta_path={resolved_meta}", file=output)
+          PY
 
           if [ "$DETERMINISM_RUNS" -gt 0 ]; then
             mkdir -p "$BUILD_ROOT/hooks"
@@ -1377,14 +1470,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.normal }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/normal
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1416,14 +1508,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.determinism }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/determinism
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1464,14 +1555,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.no_restrictive_starts }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/no_restrictive_starts
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1496,14 +1586,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_collect_accessibility }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_collect_accessibility
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1528,14 +1617,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_gerpocalypse }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_gerpocalypse
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1560,14 +1648,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_indirect_conditions }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_indirect_conditions
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1592,14 +1679,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_item_location_count }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_item_location_count
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1624,14 +1710,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_lambda_capture }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_lambda_capture
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1656,14 +1741,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_placement_item_location_refs }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_placement_item_location_refs
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1688,14 +1772,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.check_static_output_placement }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/check_static_output_placement
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1720,14 +1803,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.ut }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/ut
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1760,14 +1842,13 @@ jobs:
           FUZZER_RUNS: ${{ steps.fuzzer_preset.outputs.yamlless_ut }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
-          FUZZER_META: ${{ github.workspace }}/meta.yaml
+          FUZZER_META: ${{ steps.fuzzer_support.outputs.meta_path }}
           APFUZZ_OUT_DIR: fuzz_output/yamlless_ut
         working-directory: ${{ steps.build_root.outputs.build_root }}
         run: |
           META_ARGS=()
 
-          if [ "$USE_FUZZER_META" = "true" ]; then
+          if [ -n "$FUZZER_META" ]; then
             META_ARGS=(-m "$FUZZER_META")
           fi
 
@@ -1799,7 +1880,7 @@ jobs:
           FUZZER_PRESET: ${{ inputs.fuzzer_preset }}
           FUZZER_JOBS: ${{ inputs.fuzzer_jobs }}
           FUZZER_TIMEOUT: ${{ inputs.fuzzer_timeout }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
+          FUZZER_META_SPEC: ${{ inputs.fuzzer_meta }}
           DETERMINISM_RUNS: ${{ steps.fuzzer_preset.outputs.determinism }}
         run: |
           python - "$BUILD_ROOT/fuzz_output" "$WORLD" <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -1832,8 +1913,11 @@ jobs:
           print(f"**Preset:** {os.environ['FUZZER_PRESET']}")
           print(f"**Parallel workers:** {os.environ['FUZZER_JOBS']}")
           print(f"**Max time per generation:** {os.environ['FUZZER_TIMEOUT']} seconds")
-          meta_status = "enabled" if os.environ['USE_FUZZER_META'] == "true" else "disabled"
-          print(f"**meta.yaml:** {meta_status}")
+          meta_spec = os.environ["FUZZER_META_SPEC"].strip()
+          if meta_spec:
+              print(f"**meta.yaml:** `{meta_spec}`")
+          else:
+              print("**meta.yaml:** disabled")
           if int(os.environ['DETERMINISM_RUNS']) > 0:
               print("**Determinism settings:** half the configured workers (minimum 1); double the time limit")
           print()
@@ -1931,7 +2015,6 @@ jobs:
           CHECK_STATIC_OUTPUT_PLACEMENT_RUNS: ${{ steps.fuzzer_preset.outputs.check_static_output_placement }}
           UT_RUNS: ${{ steps.fuzzer_preset.outputs.ut }}
           YAMLLESS_UT_RUNS: ${{ steps.fuzzer_preset.outputs.yamlless_ut }}
-          USE_FUZZER_META: ${{ inputs.use_fuzzer_meta }}
         run: |
           rm -f "$BUILD_ROOT/fuzz.py"
 
@@ -1978,12 +2061,6 @@ jobs:
 
           if [ "$UT_RUNS" -gt 0 ] || [ "$YAMLLESS_UT_RUNS" -gt 0 ]; then
             rm -rf "$BUILD_ROOT/worlds/tracker"
-          fi
-
-          if [ "$USE_FUZZER_META" = "true" ]; then
-            # meta.yaml lives in the source repository and was never copied
-            # into BUILD_ROOT, so there is nothing to remove here.
-            :
           fi
 
           rmdir "$BUILD_ROOT/hooks" 2>/dev/null || true
