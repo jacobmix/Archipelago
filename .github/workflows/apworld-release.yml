@@ -13,7 +13,7 @@ name: APWorld Release
 # Add more comments
 # Explain archipelago/workflow setup
 # Mention some standards & tips + link docs
-# Like .apignore‎ exclusions.
+# Like .apignore exclusions.
 # Get more out of propper versions like:
 # <https://github.com/jacobmix/Archipelago/blob/rac2/worlds/rac2/__init__.py#L23-L34>
 # <https://github.com/jacobmix/Archipelago/blob/rac2/worlds/rac2/Rac2Client.py#L396-L418>
@@ -625,6 +625,7 @@ jobs:
               "All at 500 (no UT)": all_at(500, include_ut=False),
               "All at 1000": all_at(1000),
               "All at 1000 (no UT)": all_at(1000, include_ut=False),
+              "Normal only at 100": preset(normal=100),
           }
 
           selected = os.environ["FUZZER_PRESET"]
