@@ -1114,6 +1114,16 @@ jobs:
 
           original = json.loads(json.dumps(manifest))
 
+          # Remove APContainer metadata from the source manifest.
+          # Build APWorlds adds these fields to the .apworld archive
+          for key in ("version", "compatible_version"):
+              if key in manifest:
+                  print(
+                      f"Removing '{key}' from source manifest; "
+                      "Build APWorlds adds it to the .apworld archive."
+                  )
+                  manifest.pop(key)
+
           # --------------------------------------------------------------
           # world_version
           # --------------------------------------------------------------
@@ -1263,6 +1273,8 @@ jobs:
           print("=" * 70)
 
           for key in (
+              "version",
+              "compatible_version",
               "game",
               "world_version",
               "minimum_ap_version",
@@ -2352,11 +2364,38 @@ jobs:
                   print(result.stderr)
 
               changelog = result.stdout.strip()
-
+              
               if changelog:
-                  notes += changelog
+                  change_count = len(changelog.splitlines())
               else:
-                  notes += "- No changes since previous release."
+                  change_count = 0
+                  changelog = "- No changes since previous release."
+              
+              previous_version = ""
+              if previous:
+                  previous_prefix = f"{world}-v"
+              
+                  if previous.startswith(previous_prefix):
+                      previous_version = "v" + previous[len(previous_prefix):]
+                  else:
+                      previous_version = previous
+              
+                  since_text = f" since {previous_version}"
+              else:
+                  since_text = ""
+              
+              change_word = "change" if change_count == 1 else "changes"
+              
+              summary = (
+                  f"📜 Summary ({change_count} {change_word}{since_text})"
+              )
+              
+              notes += (
+                  "<details>\n"
+                  f"<summary><strong>{summary}</strong></summary>\n\n"
+                  f"{changelog}\n\n"
+                  "</details>"
+              )
 
               if compare_url:
                   notes += (
