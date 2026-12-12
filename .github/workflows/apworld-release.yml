@@ -1,5 +1,6 @@
 name: APWorld Release
 
+# This workflow comes from: https://github.com/jacobmix/Archipelago/blob/main/.github/workflows/apworld-release.yml
 # Be free to use, copy, edit or share this workflow.
 # You can change defaults or add sections.
 # Each branch can have their own completely different workflow.
