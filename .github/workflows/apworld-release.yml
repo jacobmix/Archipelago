@@ -108,9 +108,7 @@ on:
 
       extra_release_files:
         description: |
-          Extra repository files to attach to the release, separated by '|'.
-          Use repository-relative paths outside release_files/. Append ':branch' to
-          read a file from another branch (e.g. patches/stuff.patch|QoL.patch:main).
+          Extra files to attach to release, separated by '|'. Use repo-relative paths. Append ':branch' for file from branch (e.g. patches/stuff.patch|QoL.patch:main).
         required: false
         default: ""
 
