@@ -167,9 +167,7 @@ on:
 
       fuzzer_meta:
         description: |
-          Optional meta YAML path, optionally followed by ':branch'.
-          Examples: 'meta.yaml' or 'config/fuzzer/meta.yaml:main'.
-          Blank disables meta.yaml. Without ':branch', the current workflow branch is used.
+          Optional meta YAML path, optionally followed by ':branch'. (e.g: 'meta.yaml' or 'config/fuzzer/meta.yaml:main') Blank disables meta.yaml.
         required: false
         default: ""
 
