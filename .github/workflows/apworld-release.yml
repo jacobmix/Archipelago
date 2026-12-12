@@ -106,6 +106,20 @@ on:
         type: boolean
         default: true
 
+      extra_release_files:
+        description: |
+          Extra repository files to attach to the release, separated by '|'.
+          Use repository-relative paths outside release_files/. Append ':branch' to
+          read a file from another branch (e.g. patches/stuff.patch|QoL.patch:main).
+        required: false
+        default: ""
+
+      extra_release_files_zip_name:
+        description: |
+          Optional ZIP filename for the extra release files (blank = upload each file individually; .zip is added if omitted).
+        required: false
+        default: ""
+
       include_changelog:
         description: |
           Include changes under the APWorld source directory in release notes.
@@ -2419,6 +2433,9 @@ jobs:
         env:
           BUILD_ROOT: ${{ steps.build_root.outputs.build_root }}
           INCLUDE_PLAYER_YAML: ${{ inputs.include_player_yaml }}
+          EXTRA_RELEASE_FILES: ${{ inputs.extra_release_files }}
+          EXTRA_RELEASE_FILES_ZIP_NAME: ${{ inputs.extra_release_files_zip_name }}
+          CURRENT_BRANCH: ${{ github.ref_name }}
           WORLD: ${{ steps.world.outputs.world }}
         run: |
           mkdir -p release_files
@@ -2437,6 +2454,198 @@ jobs:
               "${WORLD}.yaml" \
               "release_files/${WORLD}.yaml"
           fi
+
+          # Add optional extra release assets. Input paths are relative to the
+          # repository root and separated with '|'. Add ':branch' to read a
+          # file from another branch. ZIP mode preserves the repository paths.
+          python <<'PY'
+          import os
+          import subprocess
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          release_dir = (workspace / "release_files").resolve()
+          raw_files = os.environ["EXTRA_RELEASE_FILES"].strip()
+          zip_name = os.environ["EXTRA_RELEASE_FILES_ZIP_NAME"].strip()
+          current_branch = os.environ["CURRENT_BRANCH"]
+
+          requested = [
+              item.strip()
+              for item in raw_files.split("|")
+              if item.strip()
+          ]
+
+          if not requested:
+              print("No extra release files requested.")
+          else:
+              sources = []
+              seen_paths = set()
+              fetched_commits = {}
+
+              for item in requested:
+                  if ":" in item:
+                      path_text, branch = item.rsplit(":", 1)
+                      path_text = path_text.strip()
+                      branch = branch.strip() or current_branch
+                  else:
+                      path_text = item
+                      branch = current_branch
+
+                  path_text = path_text.replace("\\", "/")
+                  relative = PurePosixPath(path_text)
+
+                  if (
+                      not path_text
+                      or relative.is_absolute()
+                      or ".." in relative.parts
+                      or path_text == "."
+                      or not relative.parts
+                  ):
+                      raise SystemExit(
+                          "Extra release file must be a repository-relative file path "
+                          f"without '..': {item}"
+                      )
+
+                  if relative.parts[0] == "release_files":
+                      raise SystemExit(
+                          f"Extra release file may not be inside release_files/: {item}"
+                      )
+
+                  check_branch = subprocess.run(
+                      ["git", "check-ref-format", "--branch", branch],
+                      capture_output=True,
+                      text=True,
+                  )
+                  if check_branch.returncode != 0:
+                      raise SystemExit(f"Invalid branch in extra release file: {branch}")
+
+                  if branch == current_branch:
+                      source = (workspace / Path(*relative.parts)).resolve()
+
+                      if workspace not in source.parents or not source.is_file():
+                          raise SystemExit(
+                              f"Extra release file does not exist in branch '{branch}': {path_text}"
+                          )
+
+                      if release_dir == source or release_dir in source.parents:
+                          raise SystemExit(
+                              f"Extra release file may not resolve inside release_files/: {item}"
+                          )
+
+                      data = source.read_bytes()
+                  else:
+                      if branch not in fetched_commits:
+                          fetch = subprocess.run(
+                              ["git", "fetch", "--no-tags", "origin", f"refs/heads/{branch}"],
+                              capture_output=True,
+                              text=True,
+                          )
+                          if fetch.returncode != 0:
+                              raise SystemExit(
+                                  f"Could not fetch branch '{branch}' for extra release files: "
+                                  f"{fetch.stderr.strip()}"
+                              )
+
+                          revision = subprocess.run(
+                              ["git", "rev-parse", "FETCH_HEAD"],
+                              capture_output=True,
+                              text=True,
+                          )
+                          if revision.returncode != 0:
+                              raise SystemExit(
+                                  f"Could not resolve fetched branch '{branch}'."
+                              )
+
+                          fetched_commits[branch] = revision.stdout.strip()
+
+                      show = subprocess.run(
+                          [
+                              "git",
+                              "show",
+                              f"{fetched_commits[branch]}:{relative.as_posix()}",
+                          ],
+                          capture_output=True,
+                      )
+                      if show.returncode != 0:
+                          raise SystemExit(
+                              f"Could not read '{path_text}' from branch '{branch}'."
+                          )
+
+                      data = show.stdout
+
+                  archive_name = relative.as_posix()
+
+                  if archive_name in seen_paths:
+                      raise SystemExit(
+                          f"Extra release file path was listed more than once: {item}"
+                      )
+
+                  seen_paths.add(archive_name)
+                  sources.append((data, relative, branch))
+                  print(f"Resolved extra file: {archive_name} (branch: {branch})")
+
+              if zip_name:
+                  # Treat the input as a filename, not a path, so the ZIP is
+                  # always created directly inside release_files/.
+                  if (
+                      Path(zip_name).name != zip_name
+                      or "/" in zip_name
+                      or "\\" in zip_name
+                      or zip_name in (".", "..")
+                  ):
+                      raise SystemExit(
+                          "ZIP name must be a filename without directory components."
+                      )
+
+                  if not zip_name.lower().endswith(".zip"):
+                      zip_name += ".zip"
+
+                  archive = release_dir / zip_name
+
+                  if archive.exists():
+                      raise SystemExit(
+                          f"Refusing to overwrite an existing release asset: {archive.name}"
+                      )
+
+                  with zipfile.ZipFile(
+                      archive,
+                      "w",
+                      compression=zipfile.ZIP_DEFLATED,
+                  ) as output:
+                      for data, relative, branch in sources:
+                          output.writestr(relative.as_posix(), data)
+                          print(
+                              f"Added to ZIP: {relative.as_posix()} (branch: {branch})"
+                          )
+
+                  print(f"Created release archive: {archive}")
+              else:
+                  destinations = set()
+
+                  for data, relative, branch in sources:
+                      asset_name = relative.name
+
+                      if asset_name in destinations:
+                          raise SystemExit(
+                              f"Multiple extra files have the same filename '{asset_name}'. "
+                              "Use ZIP mode to preserve their directory paths."
+                          )
+
+                      destination = release_dir / asset_name
+
+                      if destination.exists():
+                          raise SystemExit(
+                              f"Refusing to overwrite an existing release asset: {asset_name}"
+                          )
+
+                      destination.write_bytes(data)
+                      destinations.add(asset_name)
+                      print(
+                          f"Added release asset: {relative.as_posix()} (branch: {branch})"
+                      )
+
+          PY
 
           echo "Release files:"
           ls -lh release_files
