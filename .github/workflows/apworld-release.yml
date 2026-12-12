@@ -114,7 +114,7 @@ on:
 
       extra_release_files_zip_name:
         description: |
-          Optional ZIP filename for the extra release files (blank = upload each file individually; .zip is added if omitted).
+          Optional ZIP filename for extra release files (blank = upload files individually).
         required: false
         default: ""
 
