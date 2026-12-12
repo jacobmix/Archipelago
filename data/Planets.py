@@ -214,7 +214,10 @@ ALL_LOCATIONS: Sequence[LocationData] = [
 def get_location_groups() -> Dict[str, Set[str]]:
     groups: Dict[str, Set[str]] = {}
     for planet in LOGIC_PLANETS:
-        groups[planet.name] = {loc.name for loc in planet.locations}
+        groups[planet.name] = {
+            loc.name for loc in planet.locations
+            if loc.location_id is not None
+        }
     groups.update({
         "Spaceship": {
             *groups[FELTZIN_SYSTEM.name],
