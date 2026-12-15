@@ -1302,12 +1302,34 @@ jobs:
               else:
                   print(f"{key}: unchanged")
 
-          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+          # Export manifest details used by the release-notes template.
+          authors = manifest.get("authors", [])
+          if isinstance(authors, list):
+              authors_text = ", ".join(
+                  str(author).replace("\r", " ").replace("\n", " ").strip()
+                  for author in authors
+                  if str(author).strip()
+              )
+          elif isinstance(authors, str):
+              authors_text = authors.replace("\r", " ").replace("\n", " ").strip()
+          else:
+              authors_text = ""
+
+          flags_text = ", ".join(flags)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
               print(f"game={manifest['game']}", file=f)
+              print(f"world_version={manifest['world_version']}", file=f)
               print(
-                  f"world_version={manifest['world_version']}",
+                  f"minimum_ap_version={manifest.get('minimum_ap_version', '') or ''}",
                   file=f,
               )
+              print(
+                  f"maximum_ap_version={manifest.get('maximum_ap_version', '') or ''}",
+                  file=f,
+              )
+              print(f"authors={authors_text}", file=f)
+              print(f"flags={flags_text}", file=f)
               print(
                   f"manifest_path={manifest_path.as_posix()}",
                   file=f,
@@ -2217,6 +2239,16 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           SOURCE_DIR: ${{ steps.world.outputs.source_dir }}
+          AP_VERSION: ${{ steps.ap_version.outputs.version }}
+          BUILD_ENVIRONMENT: ${{ inputs.build_environment }}
+          MINIMUM_AP_VERSION: ${{ steps.manifest.outputs.minimum_ap_version }}
+          MAXIMUM_AP_VERSION: ${{ steps.manifest.outputs.maximum_ap_version }}
+          AUTHORS: ${{ steps.manifest.outputs.authors }}
+          FLAGS: ${{ steps.manifest.outputs.flags }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          INCLUDE_PLAYER_YAML: ${{ inputs.include_player_yaml }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           python <<'PY'
           import os
@@ -2230,6 +2262,9 @@ jobs:
           repository = os.environ["REPOSITORY"]
           branch = os.environ["BRANCH"]
           source_dir = os.environ["SOURCE_DIR"]
+          github_server_url = os.environ["GITHUB_SERVER_URL"].rstrip("/")
+          prerelease = os.environ["PRERELEASE"] == "true"
+          include_player_yaml = os.environ["INCLUDE_PLAYER_YAML"] == "true"
 
           print(f"APWorld:       {world}")
           print(f"Source dir:    {source_dir}")
@@ -2237,8 +2272,14 @@ jobs:
           print(f"Previous tag:  {previous or 'none'}")
 
           # --------------------------------------------------------------
-          # GitHub source/documentation URLs
+          # GitHub source, release, asset, ect URLs
           # --------------------------------------------------------------
+
+
+          repository_url = f"{github_server_url}/{repository}"
+          branch_url = (
+              f"{repository_url}/tree/{quote(branch, safe='')}"
+          )
 
           source_path = Path(source_dir)
 
@@ -2250,30 +2291,109 @@ jobs:
                   for part in source_path.parts
               )
 
-          if source_url_path:
-              docs_url = (
-                  f"https://github.com/{repository}/tree/"
-                  f"{quote(branch)}/{source_url_path}/docs"
+          source_url = branch_url
+           if source_url_path:
+              source_url += f"/{source_url_path}"
+
+          docs_url = f"{source_url}/docs"
+           docs_markdown = f"[game-specific documentation]({docs_url})"
+ 
+          tag = f"{world}-v{version}"
+          release_name = f"{os.environ['GAME']} APWorld release v{version}"
+          release_url = (
+              f"{repository_url}/releases/tag/{quote(tag, safe='')}"
+          )
+          apworld_filename = f"{world}.apworld"
+          apworld_download_url = (
+              f"{repository_url}/releases/download/"
+              f"{quote(tag, safe='')}/{quote(apworld_filename, safe='')}"
+          )
+
+          # The player YAML is optional, so leave its placeholders empty
+          # when include_player_yaml is disabled and the asset is not attached.
+          player_yaml_filename = f"{world}.yaml" if include_player_yaml else ""
+          player_yaml_download_url = ""
+          if include_player_yaml:
+              player_yaml_download_url = (
+                  f"{repository_url}/releases/download/"
+                  f"{quote(tag, safe='')}/{quote(player_yaml_filename, safe='')}"
               )
-          else:
-              docs_url = (
-                  f"https://github.com/{repository}/tree/"
-                  f"{quote(branch)}/docs"
-              )
 
-          docs_markdown = f"[game-specific documentation]({docs_url})"
-
-          compare_url = ""
-
+          previous_version = ""
+          previous_release_url = ""
           if previous:
-              compare_url = (
-                  f"https://github.com/{repository}/compare/"
-                  f"{quote(previous, safe='')}..."
-                  f"{quote(world + '-v' + version, safe='')}"
+              previous_prefix = f"{world}-v"
+              if previous.startswith(previous_prefix):
+                  previous_version = "v" + previous[len(previous_prefix):]
+              else:
+                  previous_version = previous
+              previous_release_url = (
+                  f"{repository_url}/releases/tag/"
+                  f"{quote(previous, safe='')}"
               )
+
+           compare_url = ""
+           if previous:
+               compare_url = (
+                  f"{repository_url}/compare/"
+                   f"{quote(previous, safe='')}..."
+                  f"{quote(tag, safe='')}"
+              )
+
+          workflow_url = (
+              f"{github_server_url}/{repository}/actions/runs/"
+              f"{os.environ['GITHUB_RUN_ID']}"
+          )
+          releases_url = f"{repository_url}/releases"
+          issues_url = f"{repository_url}/issues"
 
           # --------------------------------------------------------------
           # Load custom template
+          # --------------------------------------------------------------
+          # Release-note template variables
+          #
+          # Release identity and source:
+          # {VERSION}                 APWorld world_version being released.
+          # {GAME}                    Game name from archipelago.json.
+          # {WORLD}                   APWorld package/world identifier.
+          # {REPOSITORY}              GitHub repository in owner/name format.
+          # {BRANCH}                  Source branch selected for this run.
+          # {SOURCE_DIR}              Repository-relative APWorld source directory.
+          # {DOCS_URL}                URL to the source directory's docs folder.
+          # {COMPARE_URL}             Compare URL from the previous stable release;
+          #                           empty when there is no previous stable release.
+          #
+          # Release and download:
+          # {TAG}                     Tag assigned to this release (WORLD-vVERSION).
+          # {RELEASE_NAME}            Display name shown on the GitHub release page.
+          # {RELEASE_URL}             URL to this release's GitHub page.
+          # {APWORLD_FILENAME}        Filename of the .apworld release asset.
+          # {APWORLD_DOWNLOAD_URL}    Direct download URL for the .apworld asset.
+          # {PLAYER_YAML_FILENAME}    Generated player YAML filename, or empty if excluded.
+          # {PLAYER_YAML_DOWNLOAD_URL} Direct player YAML download URL, or empty if excluded.
+          # {PRERELEASE}              "true" or "false" according to the workflow input.
+          # {RELEASE_TYPE}            Human-readable "Pre-release" or "Stable release".
+          #
+          # Previous-release (all empty if no previous stable release):
+          # {PREVIOUS_TAG}            Previous stable release tag.
+          # {PREVIOUS_VERSION}        Previous stable APWorld version, including the 'v'.
+          # {PREVIOUS_RELEASE_URL}    URL to the previous stable GitHub release page.
+          #
+          # Repository and workflow:
+          # {REPOSITORY_URL}          Repository homepage URL.
+          # {BRANCH_URL}              GitHub tree URL for the selected source branch.
+          # {SOURCE_URL}              GitHub tree URL for the APWorld source directory.
+          # {WORKFLOW_URL}            URL to this GitHub Actions run.
+          # {RELEASES_URL}            URL to the repository's complete releases list.
+          # {ISSUES_URL}              URL to the repository's issue tracker.
+          #
+          # Build and manifest:
+          # {AP_VERSION}              Archipelago version used by the build environment.
+          # {BUILD_ENVIRONMENT}       Selected AP build source: latest, main, or local.
+          # {MINIMUM_AP_VERSION}      Manifest minimum_ap_version, or empty if unset.
+          # {MAXIMUM_AP_VERSION}      Manifest maximum_ap_version, or empty if unset.
+          # {AUTHORS}                 Manifest authors formatted as a comma-separated list.
+          # {FLAGS}                   Manifest flags formatted as a comma-separated list.
           # --------------------------------------------------------------
 
           notes_file = os.environ["NOTES_FILE"]
@@ -2288,6 +2408,7 @@ jobs:
                   )
 
           variables = {
+              # Release identity and source information
               "{VERSION}": version,
               "{GAME}": os.environ["GAME"],
               "{WORLD}": world,
@@ -2296,6 +2417,38 @@ jobs:
               "{SOURCE_DIR}": source_dir,
               "{DOCS_URL}": docs_url,
               "{COMPARE_URL}": compare_url,
+
+              # Release and download information
+              "{TAG}": tag,
+              "{RELEASE_NAME}": release_name,
+              "{RELEASE_URL}": release_url,
+              "{APWORLD_FILENAME}": apworld_filename,
+              "{APWORLD_DOWNLOAD_URL}": apworld_download_url,
+              "{PLAYER_YAML_FILENAME}": player_yaml_filename,
+              "{PLAYER_YAML_DOWNLOAD_URL}": player_yaml_download_url,
+              "{PRERELEASE}": str(prerelease).lower(),
+              "{RELEASE_TYPE}": "Pre-release" if prerelease else "Stable release",
+
+              # Previous-release information
+              "{PREVIOUS_TAG}": previous,
+              "{PREVIOUS_VERSION}": previous_version,
+              "{PREVIOUS_RELEASE_URL}": previous_release_url,
+
+              # Repository and workflow links
+              "{REPOSITORY_URL}": repository_url,
+              "{BRANCH_URL}": branch_url,
+              "{SOURCE_URL}": source_url,
+              "{WORKFLOW_URL}": workflow_url,
+              "{RELEASES_URL}": releases_url,
+              "{ISSUES_URL}": issues_url,
+
+              # Build and manifest information
+              "{AP_VERSION}": os.environ["AP_VERSION"],
+              "{BUILD_ENVIRONMENT}": os.environ["BUILD_ENVIRONMENT"],
+              "{MINIMUM_AP_VERSION}": os.environ["MINIMUM_AP_VERSION"],
+              "{MAXIMUM_AP_VERSION}": os.environ["MAXIMUM_AP_VERSION"],
+              "{AUTHORS}": os.environ["AUTHORS"],
+              "{FLAGS}": os.environ["FLAGS"],
           }
 
           if template:
@@ -2308,7 +2461,7 @@ jobs:
               notes = f"""## Installation & Setup
 
           - Requires [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases/latest). Make sure you are up-to-date.
-          - Download the `.apworld` file below and double-click it to install. Restart Archipelago after installation.
+          - Download the [{apworld_filename}]({apworld_download_url}) file below and double-click it to install. Restart Archipelago after installation.
           - Use **Options Creator** or **Generate Template Options** in the Archipelago Launcher to create player option YAML files.
           - Place your edited player option YAML files in the `Players` folder. Use **Browse Files...** in the Launcher to open the Archipelago directory.
           - Make sure you have all required `.apworld` files, your player YAMLs, and any desired `host.yaml` settings ready before generating. (`server_password` is recommended for admin login.)
