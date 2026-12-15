@@ -2280,9 +2280,9 @@ jobs:
           branch_url = (
               f"{repository_url}/tree/{quote(branch, safe='')}"
           )
-
+          
           source_path = Path(source_dir)
-
+          
           if source_dir == ".":
               source_url_path = ""
           else:
@@ -2290,60 +2290,72 @@ jobs:
                   quote(part)
                   for part in source_path.parts
               )
-
+          
           source_url = branch_url
+          
           if source_url_path:
               source_url += f"/{source_url_path}"
-
+          
           docs_url = f"{source_url}/docs"
           docs_markdown = f"[game-specific documentation]({docs_url})"
- 
+          
           tag = f"{world}-v{version}"
           release_name = f"{os.environ['GAME']} APWorld release v{version}"
+          
           release_url = (
               f"{repository_url}/releases/tag/{quote(tag, safe='')}"
           )
+          
           apworld_filename = f"{world}.apworld"
+          
           apworld_download_url = (
               f"{repository_url}/releases/download/"
               f"{quote(tag, safe='')}/{quote(apworld_filename, safe='')}"
           )
-
-          # The player YAML is optional, so leave its placeholders empty
-          # when include_player_yaml is disabled and the asset is not attached.
+          
+          # Player YAML is optional.
           player_yaml_filename = f"{world}.yaml" if include_player_yaml else ""
           player_yaml_download_url = ""
+          
           if include_player_yaml:
               player_yaml_download_url = (
                   f"{repository_url}/releases/download/"
                   f"{quote(tag, safe='')}/{quote(player_yaml_filename, safe='')}"
               )
-
+          
+          # Previous stable release.
           previous_version = ""
           previous_release_url = ""
+          
           if previous:
               previous_prefix = f"{world}-v"
+          
               if previous.startswith(previous_prefix):
                   previous_version = "v" + previous[len(previous_prefix):]
               else:
                   previous_version = previous
+          
               previous_release_url = (
                   f"{repository_url}/releases/tag/"
                   f"{quote(previous, safe='')}"
               )
-
+          
+          # Release comparison.
           compare_url = ""
+          
           if previous:
               compare_url = (
                   f"{repository_url}/compare/"
                   f"{quote(previous, safe='')}..."
                   f"{quote(tag, safe='')}"
               )
-
+          
+          # Repository and workflow links.
           workflow_url = (
               f"{github_server_url}/{repository}/actions/runs/"
               f"{os.environ['GITHUB_RUN_ID']}"
           )
+          
           releases_url = f"{repository_url}/releases"
           issues_url = f"{repository_url}/issues"
 
