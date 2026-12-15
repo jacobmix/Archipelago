@@ -2292,11 +2292,11 @@ jobs:
               )
 
           source_url = branch_url
-           if source_url_path:
+          if source_url_path:
               source_url += f"/{source_url_path}"
 
           docs_url = f"{source_url}/docs"
-           docs_markdown = f"[game-specific documentation]({docs_url})"
+          docs_markdown = f"[game-specific documentation]({docs_url})"
  
           tag = f"{world}-v{version}"
           release_name = f"{os.environ['GAME']} APWorld release v{version}"
@@ -2332,11 +2332,11 @@ jobs:
                   f"{quote(previous, safe='')}"
               )
 
-           compare_url = ""
-           if previous:
-               compare_url = (
+          compare_url = ""
+          if previous:
+              compare_url = (
                   f"{repository_url}/compare/"
-                   f"{quote(previous, safe='')}..."
+                  f"{quote(previous, safe='')}..."
                   f"{quote(tag, safe='')}"
               )
 
