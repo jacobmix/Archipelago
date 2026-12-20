@@ -1423,7 +1423,7 @@ jobs:
 
               # Replace only requires.version.
               text, count = re.subn(
-                  r"(?m)^(\s+version:\s*)[^#\r\n]+",
+                  r"(?m)^(\s+version:\s*)[^#\s\r\n]+",
                   rf"\g<1>{ap_version}",
                   text,
                   count=1,
@@ -1451,7 +1451,7 @@ jobs:
 
               # Replace only requires.game.<GAME>.
               game_pattern = (
-                  rf"(?m)^(\s+{re.escape(game)}:\s*)[^#\r\n]+"
+                  rf"(?m)^(\s+{re.escape(game)}:\s*)[^#\s\r\n]+"
               )
 
               requires_new, count = re.subn(
